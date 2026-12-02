@@ -20,6 +20,7 @@ header{background:#01875f;color:#fff;padding:16px;font-size:22px;font-weight:bol
 #detail{padding:16px}
 #detail img{width:96px;height:96px;border-radius:20px}
 #detail .btn{display:block;text-align:center;padding:14px;margin:16px 0;font-size:16px}
+.retour{display:block;border:none;background:none;font-size:16px;padding:0 0 12px}
 .hide{display:none}
 .vide{text-align:center;color:#999;padding:40px}
 </style>
@@ -104,16 +105,18 @@ function afficher() {
 function ouvrir(a) {
   const d = $("detail");
   d.innerHTML = "";
-  const retour = el("button", "", "← Retour");
-  retour.style.cssText = "border:none;background:none;font-size:16px;padding:0 0 12px";
+  const retour = el("button", "retour", "← Retour");
   retour.onclick = () => { d.classList.add("hide"); $("accueil").classList.remove("hide"); };
   d.appendChild(retour);
   const img = el("img"); img.src = a.icone; d.appendChild(img);
   d.appendChild(el("h2", null, a.nom));
   d.appendChild(el("div", "small", (a.categorie || "") + " · version " + a.version));
+
+  const nomFichier = (a.nom || "appli").replace(/[^a-zA-Z0-9_-]/g, "_") + ".apk";
   const inst = el("a", "btn", "⬇️ Installer");
-  inst.href = a.apk;
+  inst.href = a.apk + "?download=" + encodeURIComponent(nomFichier);
   d.appendChild(inst);
+
   d.appendChild(el("h3", null, "À propos"));
   d.appendChild(el("p", null, a.description || ""));
   $("accueil").classList.add("hide");
