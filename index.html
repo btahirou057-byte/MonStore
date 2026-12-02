@@ -13,6 +13,11 @@ button:disabled{opacity:.5}
 .app{display:flex;gap:10px;align-items:center;border-bottom:1px solid #eee;padding:8px 0}
 .app img{width:48px;height:48px;border-radius:10px}
 .aide{color:#666;font-size:13px;margin:0 0 6px}
+.paie{background:#fff4e5;border-radius:10px;padding:12px;margin:10px 0;line-height:1.5}
+.etat{background:#e6f4ea;border-radius:10px;padding:14px;line-height:1.5}
+.refus{background:#fdecea;color:#a00;border-radius:10px;padding:12px;margin-bottom:10px}
+.case{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:10px 0}
+.case input{width:auto;margin:3px 0 0}
 .hide{display:none}
 </style>
 </head>
@@ -27,7 +32,29 @@ button:disabled{opacity:.5}
 </div>
 
 <div id="dash" class="hide">
-  <div class="box">
+
+  <div id="inscription" class="box hide">
+    <h2>Devenir développeur</h2>
+    <div id="refus" class="refus hide"></div>
+    <p class="aide">Pour publier sur MonStore, vérifie ton identité et paie les frais d'inscription (une seule fois).</p>
+    <input id="iNom" placeholder="Nom complet (comme sur la pièce)">
+    <input id="iTel" type="tel" placeholder="Téléphone (ex : +221...)">
+    <label>Pièce d'identité : recto</label><input id="iRecto" type="file" accept="image/*">
+    <label>Pièce d'identité : verso</label><input id="iVerso" type="file" accept="image/*">
+    <label>Selfie avec ta pièce dans la main</label><input id="iSelfie" type="file" accept="image/*">
+    <div class="paie">💰 <b>Frais d'inscription : 6 000 FCFA</b><br>Envoie-les par <b>Orange Money</b> au <b>+221 77 869 82 07</b>, puis écris ci-dessous l'<b>ID de la transaction</b> reçu par SMS.</div>
+    <input id="iTrans" placeholder="ID de la transaction Orange Money">
+    <label class="case"><input type="checkbox" id="iOk"><span>Je m'engage à publier uniquement mes propres applis, sans virus, arnaque ni contenu interdit. MonStore peut retirer mes applis en cas de problème.</span></label>
+    <button id="btnInsc">Envoyer ma demande</button>
+    <p id="iMsg"></p>
+  </div>
+
+  <div id="attente" class="box hide">
+    <h2>Demande envoyée ⏳</h2>
+    <div class="etat">Ta demande est en cours de vérification (identité et paiement). Tu pourras publier dès qu'elle sera validée. Reviens sur cette page plus tard.</div>
+  </div>
+
+  <div id="publier" class="box hide">
     <h2>Publier une appli</h2>
     <p class="aide">Pour une <b>mise à jour</b> : publie de nouveau avec le <b>même package</b> et un <b>versionCode plus grand</b>.</p>
     <input id="nom" placeholder="Nom de l'appli">
@@ -44,6 +71,7 @@ button:disabled{opacity:.5}
     <button id="btnPub">Publier</button>
     <p id="msg"></p>
   </div>
+
   <div class="box">
     <h2>Mes applis</h2>
     <div id="liste"></div>
@@ -54,8 +82,10 @@ button:disabled{opacity:.5}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, addDoc, doc, setDoc, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const ADMIN = "btahirou057@gmail.com";
 
 const app = initializeApp({
   apiKey: "AIzaSyBVBTvrk0kitBggT3GthJ3o7Ewd42GeM2Y",
@@ -73,14 +103,33 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 
+let stopDev = null, stopApps = null;
+
 $("btnSignup").onclick = () => createUserWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value).catch(e => alert(e.message));
 $("btnLogin").onclick = () => signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value).catch(e => alert(e.message));
 $("btnOut").onclick = () => signOut(auth);
 
+function montrer(id) {
+  ["inscription", "attente", "publier"].forEach(x => $(x).classList.toggle("hide", x !== id));
+}
+
 onAuthStateChanged(auth, user => {
   $("login").classList.toggle("hide", !!user);
   $("dash").classList.toggle("hide", !user);
-  if (user) chargerApps(user.uid);
+  if (stopDev) { stopDev(); stopDev = null; }
+  if (stopApps) { stopApps(); stopApps = null; }
+  if (!user) return;
+  chargerApps(user.uid);
+  if (user.email === ADMIN) { montrer("publier"); return; }
+  stopDev = onSnapshot(doc(db, "developpeurs", user.uid), s => {
+    const d = s.exists() ? s.data() : null;
+    if (d && d.statut === "verifie") { montrer("publier"); return; }
+    if (d && d.statut === "en_attente") { montrer("attente"); return; }
+    montrer("inscription");
+    const refuse = d && d.statut === "refuse";
+    $("refus").classList.toggle("hide", !refuse);
+    if (refuse) $("refus").textContent = "❌ Demande refusée : " + (d.motifRefus || "") + " Corrige et renvoie ta demande.";
+  }, () => montrer("inscription"));
 });
 
 async function envoyer(fichier, chemin) {
@@ -88,6 +137,44 @@ async function envoyer(fichier, chemin) {
   if (error) throw error;
   return supabase.storage.from("apks").getPublicUrl(chemin).data.publicUrl;
 }
+
+async function envoyerPrive(fichier, chemin) {
+  const { error } = await supabase.storage.from("identites").upload(chemin, fichier);
+  if (error) throw error;
+  return chemin;
+}
+
+$("btnInsc").onclick = async () => {
+  const btn = $("btnInsc");
+  if (btn.disabled) return;
+  const user = auth.currentUser;
+  const nom = $("iNom").value.trim(), tel = $("iTel").value.trim(), trans = $("iTrans").value.trim();
+  const recto = $("iRecto").files[0], verso = $("iVerso").files[0], selfie = $("iSelfie").files[0];
+  if (!nom || !tel || !trans || !recto || !verso || !selfie) return alert("Remplis tous les champs et ajoute les 3 photos.");
+  if (!$("iOk").checked) return alert("Accepte les conditions pour continuer.");
+
+  btn.disabled = true;
+  btn.textContent = "⏳ Envoi en cours...";
+  $("iMsg").textContent = "Ne ferme pas la page.";
+  try {
+    const t = Date.now();
+    const docs = [
+      await envoyerPrive(recto, `${user.uid}/${t}-recto.jpg`),
+      await envoyerPrive(verso, `${user.uid}/${t}-verso.jpg`),
+      await envoyerPrive(selfie, `${user.uid}/${t}-selfie.jpg`)
+    ];
+    await setDoc(doc(db, "developpeurs", user.uid), {
+      nom, telephone: tel, email: user.email,
+      transaction: trans, montant: "6000 FCFA",
+      documents: docs, statut: "en_attente", date: serverTimestamp()
+    });
+    $("iMsg").textContent = "";
+  } catch (e) {
+    $("iMsg").textContent = "❌ " + e.message;
+  }
+  btn.disabled = false;
+  btn.textContent = "Envoyer ma demande";
+};
 
 $("btnPub").onclick = async () => {
   const btn = $("btnPub");
@@ -104,7 +191,6 @@ $("btnPub").onclick = async () => {
   btn.disabled = true;
   btn.textContent = "⏳ Envoi en cours...";
   $("msg").textContent = "Ne ferme pas la page.";
-
   try {
     const id = Date.now();
     const urlIcone = await envoyer(icone, `${user.uid}/${id}-icone.png`);
@@ -116,33 +202,24 @@ $("btnPub").onclick = async () => {
     $("msg").textContent = "Envoi de l'APK...";
     const urlApk = await envoyer(apk, `${user.uid}/${id}.apk`);
     await addDoc(collection(db, "apps"), {
-      nom: $("nom").value,
-      package: pkg,
-      description: $("desc").value,
-      categorie: $("cat").value,
-      version: version,
-      icone: urlIcone,
-      captures: urlsCaptures,
-      apk: urlApk,
-      devId: user.uid,
-      devEmail: user.email,
-      statut: "en_attente",
-      telechargements: 0,
-      date: serverTimestamp()
+      nom: $("nom").value, package: pkg, description: $("desc").value,
+      categorie: $("cat").value, version, icone: urlIcone, captures: urlsCaptures,
+      apk: urlApk, devId: user.uid, devEmail: user.email,
+      statut: "en_attente", telechargements: 0, date: serverTimestamp()
     });
     $("msg").textContent = "✅ Envoyée ! En attente de validation.";
     ["nom", "pkg", "desc", "version", "icone", "captures", "apk"].forEach(x => $(x).value = "");
   } catch (e) {
     $("msg").textContent = "❌ " + e.message;
   }
-
   btn.disabled = false;
   btn.textContent = "Publier";
 };
 
 function chargerApps(uid) {
-  onSnapshot(query(collection(db, "apps"), where("devId", "==", uid)), snap => {
+  stopApps = onSnapshot(query(collection(db, "apps"), where("devId", "==", uid)), snap => {
     $("liste").innerHTML = "";
+    if (snap.empty) { $("liste").textContent = "Aucune appli pour l'instant."; return; }
     snap.forEach(d => {
       const a = d.data();
       const div = document.createElement("div");
@@ -156,4 +233,4 @@ function chargerApps(uid) {
 }
 </script>
 </body>
-</html>
+    </html>
