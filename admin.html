@@ -15,12 +15,13 @@ button{background:#01875f;color:#fff;border:none;font-weight:bold}
 .tabs button.on{background:#01875f;color:#fff}
 .app{border:1px solid #eee;border-radius:10px;padding:12px;margin:10px 0}
 .app.sig{border-color:#f5c2c2;background:#fff8f8}
+.app.dev{border-color:#ffe0a3;background:#fffaf0}
 .top{display:flex;gap:10px;align-items:center}
 .top img{width:56px;height:56px;border-radius:12px}
-.small{color:#666;font-size:13px}
+.small{color:#666;font-size:13px;margin:2px 0}
 .caps{display:flex;gap:6px;overflow-x:auto;margin:8px 0}
 .caps img{height:120px;border-radius:8px;flex-shrink:0}
-.row{display:flex;gap:6px;flex-wrap:wrap}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .row a,.row button{flex:1;min-width:45%;width:auto;margin:0;border:none;text-align:center;padding:10px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:14px}
 .ok{background:#01875f;color:#fff}
 .no{background:#e67e22;color:#fff}
@@ -41,12 +42,13 @@ button{background:#01875f;color:#fff;border:none;font-weight:bold}
 
 <div id="dash" class="hide">
   <div class="box">
-    <h2>Applis des développeurs</h2>
+    <h2>Admin MonStore</h2>
     <div class="tabs">
       <button data-f="en_attente" class="on">En attente</button>
       <button data-f="publiee">Publiées</button>
       <button data-f="refusee">Refusées</button>
       <button data-f="signalements" id="tabSig">🚩 Signalements</button>
+      <button data-f="devs" id="tabDev">👤 Développeurs</button>
     </div>
     <div id="liste"></div>
     <button id="btnOut" style="background:#555">Déconnexion</button>
@@ -59,6 +61,7 @@ import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from
 import { getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const ADMIN = "btahirou057@gmail.com";
+const SUPABASE_IDENTITES = "https://supabase.com/dashboard/project/azuedpblcyoyyfxkgxuz/storage/buckets/identites";
 
 const app = initializeApp({
   apiKey: "AIzaSyBVBTvrk0kitBggT3GthJ3o7Ewd42GeM2Y",
@@ -72,7 +75,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 
-let filtre = "en_attente", toutes = [], sigs = [], stops = [];
+let filtre = "en_attente", toutes = [], sigs = [], devs = [], stops = [];
 
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
@@ -86,6 +89,8 @@ $("btnLogin").onclick = () =>
     .catch(e => $("err").textContent = e.message);
 $("btnOut").onclick = () => signOut(auth);
 
+const trier = arr => arr.sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+
 onAuthStateChanged(auth, user => {
   stops.forEach(s => s());
   stops = [];
@@ -98,14 +103,18 @@ onAuthStateChanged(auth, user => {
   $("dash").classList.toggle("hide", !user);
   if (!user) return;
   stops.push(onSnapshot(collection(db, "apps"), snap => {
-    toutes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    toutes.sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+    toutes = trier(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     afficher();
   }));
   stops.push(onSnapshot(collection(db, "signalements"), snap => {
-    sigs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    sigs.sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+    sigs = trier(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     $("tabSig").textContent = "🚩 Signalements (" + sigs.length + ")";
+    afficher();
+  }));
+  stops.push(onSnapshot(collection(db, "developpeurs"), snap => {
+    devs = trier(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    const n = devs.filter(v => v.statut === "en_attente").length;
+    $("tabDev").textContent = "👤 Développeurs" + (n ? " (" + n + ")" : "");
     afficher();
   }));
 });
@@ -121,17 +130,11 @@ function changer(id, statut) {
   updateDoc(doc(db, "apps", id), { statut }).catch(e => alert(e.message));
 }
 
-function captures(a) {
-  if (!a.captures || !a.captures.length) return null;
-  const c = el("div", "caps");
-  a.captures.forEach(u => { const i = el("img"); i.src = u; c.appendChild(i); });
-  return c;
-}
-
 function afficher() {
   const l = $("liste");
   l.innerHTML = "";
   if (filtre === "signalements") { afficherSig(l); return; }
+  if (filtre === "devs") { afficherDevs(l); return; }
   const items = toutes.filter(a => a.statut === filtre);
   if (!items.length) { l.appendChild(el("p", "small", "Aucune appli ici.")); return; }
 
@@ -145,7 +148,11 @@ function afficher() {
     t.appendChild(el("div", "small", "Par : " + a.devEmail));
     top.appendChild(t);
     c.appendChild(top);
-    const cp = captures(a); if (cp) c.appendChild(cp);
+    if (a.captures && a.captures.length) {
+      const cp = el("div", "caps");
+      a.captures.forEach(u => { const i = el("img"); i.src = u; cp.appendChild(i); });
+      c.appendChild(cp);
+    }
     c.appendChild(el("p", "small", a.description || ""));
 
     const r = el("div", "row");
@@ -175,7 +182,6 @@ function afficherSig(l) {
     top.appendChild(t);
     c.appendChild(top);
     if (s.details) c.appendChild(el("p", null, s.details));
-
     const r = el("div", "row");
     if (a) {
       const dl = el("a", "lien", "Télécharger l'APK"); dl.href = a.apk; dl.target = "_blank"; r.appendChild(dl);
@@ -188,6 +194,45 @@ function afficherSig(l) {
     const ig = el("button", "gris", "✓ Ignorer");
     ig.onclick = () => deleteDoc(doc(db, "signalements", s.id)).catch(e => alert(e.message));
     r.appendChild(ig);
+    c.appendChild(r);
+    l.appendChild(c);
+  });
+}
+
+const ETATS = { en_attente: "⏳ En attente", verifie: "✅ Vérifié", refuse: "❌ Refusé" };
+
+function afficherDevs(l) {
+  if (!devs.length) { l.appendChild(el("p", "small", "Aucune demande de développeur.")); return; }
+  const liste = devs.slice().sort((a, b) => (a.statut === "en_attente" ? 0 : 1) - (b.statut === "en_attente" ? 0 : 1));
+  liste.forEach(v => {
+    const c = el("div", "app" + (v.statut === "en_attente" ? " dev" : ""));
+    c.appendChild(el("b", null, v.nom || "Sans nom"));
+    c.appendChild(el("div", "small", ETATS[v.statut] || v.statut));
+    c.appendChild(el("div", "small", "📧 " + (v.email || "")));
+    c.appendChild(el("div", "small", "📞 " + (v.telephone || "")));
+    c.appendChild(el("div", "small", "💰 " + (v.montant || "") + " · ID transaction : " + (v.transaction || "")));
+    if (v.date) c.appendChild(el("div", "small", "📅 " + new Date(v.date.seconds * 1000).toLocaleString("fr-FR")));
+    c.appendChild(el("div", "small", "📎 Dossier des pièces : " + v.id));
+    if (v.motifRefus) c.appendChild(el("div", "small", "Motif du refus : " + v.motifRefus));
+
+    const r = el("div", "row");
+    const voir = el("a", "lien", "Voir les pièces"); voir.href = SUPABASE_IDENTITES; voir.target = "_blank"; r.appendChild(voir);
+    if (v.statut !== "verifie") {
+      const ok = el("button", "ok", "✅ Valider");
+      ok.onclick = () => {
+        if (confirm("As-tu bien reçu les 6 000 FCFA et vérifié la pièce de " + v.nom + " ?"))
+          updateDoc(doc(db, "developpeurs", v.id), { statut: "verifie" }).catch(e => alert(e.message));
+      };
+      r.appendChild(ok);
+    }
+    if (v.statut !== "refuse") {
+      const no = el("button", "no", "❌ Refuser");
+      no.onclick = () => {
+        const motif = prompt("Motif du refus (le développeur le verra) :", "Paiement non reçu.");
+        if (motif) updateDoc(doc(db, "developpeurs", v.id), { statut: "refuse", motifRefus: motif }).catch(e => alert(e.message));
+      };
+      r.appendChild(no);
+    }
     c.appendChild(r);
     l.appendChild(c);
   });
