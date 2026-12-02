@@ -61,8 +61,10 @@ const firebaseConfig = {
   appId: "1:798955294834:web:6c514050e45940432432eb"
 };
 
-// 🔧 Supabase : à remplacer plus tard
-const supabase = createClient("https://XXXX.supabase.co", "TA_CLE_ANON");
+const supabase = createClient(
+  "https://azuedpblcyoyyfxkgxuz.supabase.co",
+  "sb_publishable_sSTgkPv4hHOBGB-3TYUyVw_ejZOTF54"
+);
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
