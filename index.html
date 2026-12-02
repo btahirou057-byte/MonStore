@@ -12,6 +12,7 @@ button{background:#01875f;color:#fff;border:none;font-weight:bold}
 button:disabled{opacity:.5}
 .app{display:flex;gap:10px;align-items:center;border-bottom:1px solid #eee;padding:8px 0}
 .app img{width:48px;height:48px;border-radius:10px}
+.aide{color:#666;font-size:13px;margin:0 0 6px}
 .hide{display:none}
 </style>
 </head>
@@ -28,13 +29,15 @@ button:disabled{opacity:.5}
 <div id="dash" class="hide">
   <div class="box">
     <h2>Publier une appli</h2>
+    <p class="aide">Pour une <b>mise à jour</b> : publie de nouveau avec le <b>même package</b> et un <b>versionCode plus grand</b>.</p>
     <input id="nom" placeholder="Nom de l'appli">
+    <input id="pkg" placeholder="Package (ex : com.kisankisan.app)" autocapitalize="off">
     <textarea id="desc" placeholder="Description"></textarea>
     <select id="cat">
       <option>Jeux</option><option>Outils</option><option>Social</option>
       <option>Éducation</option><option>Religion</option><option>Autre</option>
     </select>
-    <input id="version" type="number" placeholder="Numéro de version (ex : 1)">
+    <input id="version" type="number" placeholder="versionCode (ex : 1, 2, 3…)">
     <label>Icône</label><input id="icone" type="file" accept="image/*">
     <label>Fichier APK</label><input id="apk" type="file" accept=".apk">
     <button id="btnPub">Publier</button>
@@ -53,21 +56,18 @@ import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, on
 import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const firebaseConfig = {
+const app = initializeApp({
   apiKey: "AIzaSyBVBTvrk0kitBggT3GthJ3o7Ewd42GeM2Y",
   authDomain: "monstore-4b37d.firebaseapp.com",
   projectId: "monstore-4b37d",
   storageBucket: "monstore-4b37d.firebasestorage.app",
   messagingSenderId: "798955294834",
   appId: "1:798955294834:web:6c514050e45940432432eb"
-};
-
+});
 const supabase = createClient(
   "https://azuedpblcyoyyfxkgxuz.supabase.co",
   "sb_publishable_sSTgkPv4hHOBGB-3TYUyVw_ejZOTF54"
 );
-
-const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);
@@ -93,7 +93,11 @@ $("btnPub").onclick = async () => {
   if (btn.disabled) return;
   const user = auth.currentUser;
   const icone = $("icone").files[0], apk = $("apk").files[0];
+  const pkg = $("pkg").value.trim();
+  const version = parseInt($("version").value, 10);
   if (!$("nom").value || !icone || !apk) return alert("Remplis tous les champs");
+  if (!/^[a-zA-Z]\w*(\.[a-zA-Z]\w*)+$/.test(pkg)) return alert("Package invalide (ex : com.kisankisan.app)");
+  if (!version || version < 1) return alert("versionCode invalide (ex : 1)");
 
   btn.disabled = true;
   btn.textContent = "⏳ Envoi en cours...";
@@ -105,9 +109,10 @@ $("btnPub").onclick = async () => {
     const urlApk = await envoyer(apk, `${user.uid}/${id}.apk`);
     await addDoc(collection(db, "apps"), {
       nom: $("nom").value,
+      package: pkg,
       description: $("desc").value,
       categorie: $("cat").value,
-      version: Number($("version").value) || 1,
+      version: version,
       icone: urlIcone,
       apk: urlApk,
       devId: user.uid,
@@ -117,7 +122,7 @@ $("btnPub").onclick = async () => {
       date: serverTimestamp()
     });
     $("msg").textContent = "✅ Envoyée ! En attente de validation.";
-    ["nom", "desc", "version", "icone", "apk"].forEach(x => $(x).value = "");
+    ["nom", "pkg", "desc", "version", "icone", "apk"].forEach(x => $(x).value = "");
   } catch (e) {
     $("msg").textContent = "❌ " + e.message;
   }
@@ -133,8 +138,9 @@ function chargerApps(uid) {
       const a = d.data();
       const div = document.createElement("div");
       div.className = "app";
-      div.innerHTML = `<img src="${a.icone}"><div><b></b><br>${a.statut} · ${a.telechargements} téléchargements</div>`;
+      div.innerHTML = `<img src="${a.icone}"><div><b></b><br><span></span></div>`;
       div.querySelector("b").textContent = a.nom;
+      div.querySelector("span").textContent = `v${a.version} · ${a.statut} · ${a.telechargements} téléchargements`;
       $("liste").appendChild(div);
     });
   });
