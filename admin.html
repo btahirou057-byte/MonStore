@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MonStore - Admin</title>
+<style>
+body{font-family:sans-serif;background:#f1f3f4;margin:0;padding:15px}
+.box{background:#fff;max-width:600px;margin:0 auto 15px;padding:20px;border-radius:12px}
+input,button{width:100%;padding:10px;margin:6px 0;box-sizing:border-box;border-radius:8px;border:1px solid #ccc}
+button{background:#01875f;color:#fff;border:none;font-weight:bold}
+.hide{display:none}
+.tabs{display:flex;gap:6px}
+.tabs button{background:#ddd;color:#333}
+.tabs button.on{background:#01875f;color:#fff}
+.app{border:1px solid #eee;border-radius:10px;padding:12px;margin:10px 0}
+.top{display:flex;gap:10px;align-items:center}
+.top img{width:56px;height:56px;border-radius:12px}
+.small{color:#666;font-size:13px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.row a,.row button{flex:1;min-width:45%;width:auto;margin:0;border:none;text-align:center;padding:10px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:14px}
+.ok{background:#01875f;color:#fff}
+.no{background:#e67e22;color:#fff}
+.del{background:#c00;color:#fff}
+.lien{background:#1565c0;color:#fff}
+</style>
+</head>
+<body>
+
+<div id="login" class="box">
+  <h2>Admin MonStore</h2>
+  <input id="email" type="email" placeholder="E-mail">
+  <input id="pass" type="password" placeholder="Mot de passe">
+  <button id="btnLogin">Se connecter</button>
+  <p id="err" style="color:#c00"></p>
+</div>
+
+<div id="dash" class="hide">
+  <div class="box">
+    <h2>Applis des développeurs</h2>
+    <div class="tabs">
+      <button data-f="en_attente" class="on">En attente</button>
+      <button data-f="publiee">Publiées</button>
+      <button data-f="refusee">Refusées</button>
+    </div>
+    <div id="liste"></div>
+    <button id="btnOut" style="background:#555">Déconnexion</button>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const ADMIN = "btahirou057@gmail.com";
+
+const app = initializeApp({
+  apiKey: "AIzaSyBVBTvrk0kitBggT3GthJ3o7Ewd42GeM2Y",
+  authDomain: "monstore-4b37d.firebaseapp.com",
+  projectId: "monstore-4b37d",
+  storageBucket: "monstore-4b37d.firebasestorage.app",
+  messagingSenderId: "798955294834",
+  appId: "1:798955294834:web:6c514050e45940432432eb"
+});
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = id => document.getElementById(id);
+
+let filtre = "en_attente", toutes = [], stop = null;
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  filtre = b.dataset.f;
+  afficher();
+});
+
+$("btnLogin").onclick = () =>
+  signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value)
+    .catch(e => $("err").textContent = e.message);
+$("btnOut").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  if (stop) { stop(); stop = null; }
+  if (user && user.email !== ADMIN) {
+    $("err").textContent = "Accès réservé à l'administrateur.";
+    signOut(auth);
+    return;
+  }
+  $("login").classList.toggle("hide", !!user);
+  $("dash").classList.toggle("hide", !user);
+  if (user) {
+    stop = onSnapshot(collection(db, "apps"), snap => {
+      toutes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      toutes.sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+      afficher();
+    });
+  }
+});
+
+function el(tag, cls, txt) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+}
+
+function changer(id, statut) {
+  updateDoc(doc(db, "apps", id), { statut }).catch(e => alert(e.message));
+}
+
+function afficher() {
+  const l = $("liste");
+  l.innerHTML = "";
+  const items = toutes.filter(a => a.statut === filtre);
+  if (!items.length) { l.appendChild(el("p", "small", "Aucune appli ici.")); return; }
+
+  items.forEach(a => {
+    const c = el("div", "app");
+    const top = el("div", "top");
+    const img = el("img"); img.src = a.icone; top.appendChild(img);
+    const t = el("div");
+    t.appendChild(el("b", null, a.nom));
+    t.appendChild(el("div", "small", (a.categorie || "") + " · version " + a.version));
+    t.appendChild(el("div", "small", "Par : " + a.devEmail));
+    top.appendChild(t);
+    c.appendChild(top);
+    c.appendChild(el("p", "small", a.description || ""));
+
+    const r = el("div", "row");
+    const dl = el("a", "lien", "Télécharger l'APK"); dl.href = a.apk; dl.target = "_blank"; r.appendChild(dl);
+    const vt = el("a", "lien", "VirusTotal"); vt.href = "https://www.virustotal.com/gui/home/upload"; vt.target = "_blank"; r.appendChild(vt);
+    if (a.statut !== "publiee") { const b = el("button", "ok", "✅ Accepter"); b.onclick = () => changer(a.id, "publiee"); r.appendChild(b); }
+    if (a.statut !== "refusee") { const b = el("button", "no", "❌ Refuser"); b.onclick = () => changer(a.id, "refusee"); r.appendChild(b); }
+    const d = el("button", "del", "🗑 Supprimer");
+    d.onclick = () => { if (confirm("Supprimer " + a.nom + " ?")) deleteDoc(doc(db, "apps", a.id)).catch(e => alert(e.message)); };
+    r.appendChild(d);
+
+    c.appendChild(r);
+    l.appendChild(c);
+  });
+}
+</script>
+</body>
+</html>
