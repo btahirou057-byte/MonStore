@@ -39,6 +39,7 @@ button:disabled{opacity:.5}
     </select>
     <input id="version" type="number" placeholder="versionCode (ex : 1, 2, 3…)">
     <label>Icône</label><input id="icone" type="file" accept="image/*">
+    <label>Captures d'écran (jusqu'à 5)</label><input id="captures" type="file" accept="image/*" multiple>
     <label>Fichier APK</label><input id="apk" type="file" accept=".apk">
     <button id="btnPub">Publier</button>
     <p id="msg"></p>
@@ -93,6 +94,7 @@ $("btnPub").onclick = async () => {
   if (btn.disabled) return;
   const user = auth.currentUser;
   const icone = $("icone").files[0], apk = $("apk").files[0];
+  const caps = Array.from($("captures").files).slice(0, 5);
   const pkg = $("pkg").value.trim();
   const version = parseInt($("version").value, 10);
   if (!$("nom").value || !icone || !apk) return alert("Remplis tous les champs");
@@ -106,6 +108,12 @@ $("btnPub").onclick = async () => {
   try {
     const id = Date.now();
     const urlIcone = await envoyer(icone, `${user.uid}/${id}-icone.png`);
+    const urlsCaptures = [];
+    for (let i = 0; i < caps.length; i++) {
+      $("msg").textContent = `Envoi des captures (${i + 1}/${caps.length})...`;
+      urlsCaptures.push(await envoyer(caps[i], `${user.uid}/${id}-capture${i}.png`));
+    }
+    $("msg").textContent = "Envoi de l'APK...";
     const urlApk = await envoyer(apk, `${user.uid}/${id}.apk`);
     await addDoc(collection(db, "apps"), {
       nom: $("nom").value,
@@ -114,6 +122,7 @@ $("btnPub").onclick = async () => {
       categorie: $("cat").value,
       version: version,
       icone: urlIcone,
+      captures: urlsCaptures,
       apk: urlApk,
       devId: user.uid,
       devEmail: user.email,
@@ -122,7 +131,7 @@ $("btnPub").onclick = async () => {
       date: serverTimestamp()
     });
     $("msg").textContent = "✅ Envoyée ! En attente de validation.";
-    ["nom", "pkg", "desc", "version", "icone", "apk"].forEach(x => $(x).value = "");
+    ["nom", "pkg", "desc", "version", "icone", "captures", "apk"].forEach(x => $(x).value = "");
   } catch (e) {
     $("msg").textContent = "❌ " + e.message;
   }
