@@ -52,13 +52,16 @@ import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, on
 import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-// 🔧 À REMPLACER par tes infos
 const firebaseConfig = {
-  apiKey: "...",
-  authDomain: "...",
-  projectId: "...",
-  appId: "..."
+  apiKey: "AIzaSyBVBTvrk0kitBggT3GthJ3o7Ewd42GeM2Y",
+  authDomain: "monstore-4b37d.firebaseapp.com",
+  projectId: "monstore-4b37d",
+  storageBucket: "monstore-4b37d.firebasestorage.app",
+  messagingSenderId: "798955294834",
+  appId: "1:798955294834:web:6c514050e45940432432eb"
 };
+
+// 🔧 Supabase : à remplacer plus tard
 const supabase = createClient("https://XXXX.supabase.co", "TA_CLE_ANON");
 
 const app = initializeApp(firebaseConfig);
@@ -125,4 +128,4 @@ function chargerApps(uid) {
 }
 </script>
 </body>
-  </html>
+</html>
