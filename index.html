@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MonStore - Développeurs</title>
+<style>
+body{font-family:sans-serif;background:#f1f3f4;margin:0;padding:15px}
+.box{background:#fff;max-width:500px;margin:0 auto 15px;padding:20px;border-radius:12px}
+input,textarea,select,button{width:100%;padding:10px;margin:6px 0;box-sizing:border-box;border-radius:8px;border:1px solid #ccc}
+button{background:#01875f;color:#fff;border:none;font-weight:bold}
+.app{display:flex;gap:10px;align-items:center;border-bottom:1px solid #eee;padding:8px 0}
+.app img{width:48px;height:48px;border-radius:10px}
+.hide{display:none}
+</style>
+</head>
+<body>
+
+<div id="login" class="box">
+  <h2>Espace développeur</h2>
+  <input id="email" type="email" placeholder="E-mail">
+  <input id="pass" type="password" placeholder="Mot de passe">
+  <button id="btnLogin">Se connecter</button>
+  <button id="btnSignup" style="background:#555">Créer un compte</button>
+</div>
+
+<div id="dash" class="hide">
+  <div class="box">
+    <h2>Publier une appli</h2>
+    <input id="nom" placeholder="Nom de l'appli">
+    <textarea id="desc" placeholder="Description"></textarea>
+    <select id="cat">
+      <option>Jeux</option><option>Outils</option><option>Social</option>
+      <option>Éducation</option><option>Religion</option><option>Autre</option>
+    </select>
+    <input id="version" type="number" placeholder="Numéro de version (ex : 1)">
+    <label>Icône</label><input id="icone" type="file" accept="image/*">
+    <label>Fichier APK</label><input id="apk" type="file" accept=".apk">
+    <button id="btnPub">Publier</button>
+    <p id="msg"></p>
+  </div>
+  <div class="box">
+    <h2>Mes applis</h2>
+    <div id="liste"></div>
+    <button id="btnOut" style="background:#c00">Déconnexion</button>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+// 🔧 À REMPLACER par tes infos
+const firebaseConfig = {
+  apiKey: "...",
+  authDomain: "...",
+  projectId: "...",
+  appId: "..."
+};
+const supabase = createClient("https://XXXX.supabase.co", "TA_CLE_ANON");
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = id => document.getElementById(id);
+
+$("btnSignup").onclick = () => createUserWithEmailAndPassword(auth, $("email").value, $("pass").value).catch(e => alert(e.message));
+$("btnLogin").onclick = () => signInWithEmailAndPassword(auth, $("email").value, $("pass").value).catch(e => alert(e.message));
+$("btnOut").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  $("login").classList.toggle("hide", !!user);
+  $("dash").classList.toggle("hide", !user);
+  if (user) chargerApps(user.uid);
+});
+
+async function envoyer(fichier, chemin) {
+  const { error } = await supabase.storage.from("apks").upload(chemin, fichier);
+  if (error) throw error;
+  return supabase.storage.from("apks").getPublicUrl(chemin).data.publicUrl;
+}
+
+$("btnPub").onclick = async () => {
+  const user = auth.currentUser;
+  const icone = $("icone").files[0], apk = $("apk").files[0];
+  if (!$("nom").value || !icone || !apk) return alert("Remplis tous les champs");
+  $("msg").textContent = "⏳ Envoi en cours...";
+  try {
+    const id = Date.now();
+    const urlIcone = await envoyer(icone, `${user.uid}/${id}-icone.png`);
+    const urlApk = await envoyer(apk, `${user.uid}/${id}.apk`);
+    await addDoc(collection(db, "apps"), {
+      nom: $("nom").value,
+      description: $("desc").value,
+      categorie: $("cat").value,
+      version: Number($("version").value) || 1,
+      icone: urlIcone,
+      apk: urlApk,
+      devId: user.uid,
+      devEmail: user.email,
+      statut: "en_attente",
+      telechargements: 0,
+      date: serverTimestamp()
+    });
+    $("msg").textContent = "✅ Envoyée ! En attente de validation.";
+  } catch (e) {
+    $("msg").textContent = "❌ " + e.message;
+  }
+};
+
+function chargerApps(uid) {
+  onSnapshot(query(collection(db, "apps"), where("devId", "==", uid)), snap => {
+    $("liste").innerHTML = "";
+    snap.forEach(d => {
+      const a = d.data();
+      const div = document.createElement("div");
+      div.className = "app";
+      div.innerHTML = `<img src="${a.icone}"><div><b></b><br>${a.statut} · ${a.telechargements} téléchargements</div>`;
+      div.querySelector("b").textContent = a.nom;
+      $("liste").appendChild(div);
+    });
+  });
+}
+</script>
+</body>
+  </html>
