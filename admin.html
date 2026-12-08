@@ -210,7 +210,7 @@ function afficherDevs(l) {
     c.appendChild(el("div", "small", ETATS[v.statut] || v.statut));
     c.appendChild(el("div", "small", "📧 " + (v.email || "")));
     c.appendChild(el("div", "small", "📞 " + (v.telephone || "")));
-    c.appendChild(el("div", "small", "💰 " + (v.montant || "") + " · ID transaction : " + (v.transaction || "")));
+    c.appendChild(el("div", "small", "💰 " + (v.montant || "Gratuit")));
     if (v.date) c.appendChild(el("div", "small", "📅 " + new Date(v.date.seconds * 1000).toLocaleString("fr-FR")));
     c.appendChild(el("div", "small", "📎 Dossier des pièces : " + v.id));
     if (v.motifRefus) c.appendChild(el("div", "small", "Motif du refus : " + v.motifRefus));
@@ -220,7 +220,7 @@ function afficherDevs(l) {
     if (v.statut !== "verifie") {
       const ok = el("button", "ok", "✅ Valider");
       ok.onclick = () => {
-        if (confirm("As-tu bien reçu les 6 000 FCFA et vérifié la pièce de " + v.nom + " ?"))
+        if (confirm("As-tu bien vérifié la pièce de " + v.nom + " ?"))
           updateDoc(doc(db, "developpeurs", v.id), { statut: "verifie" }).catch(e => alert(e.message));
       };
       r.appendChild(ok);
@@ -228,7 +228,7 @@ function afficherDevs(l) {
     if (v.statut !== "refuse") {
       const no = el("button", "no", "❌ Refuser");
       no.onclick = () => {
-        const motif = prompt("Motif du refus (le développeur le verra) :", "Paiement non reçu.");
+        const motif = prompt("Motif du refus (le développeur le verra) :", "Pièce d'identité illisible.");
         if (motif) updateDoc(doc(db, "developpeurs", v.id), { statut: "refuse", motifRefus: motif }).catch(e => alert(e.message));
       };
       r.appendChild(no);

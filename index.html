@@ -36,14 +36,12 @@ button:disabled{opacity:.5}
   <div id="inscription" class="box hide">
     <h2>Devenir développeur</h2>
     <div id="refus" class="refus hide"></div>
-    <p class="aide">Pour publier sur MonStore, vérifie ton identité et paie les frais d'inscription (une seule fois).</p>
+    <p class="aide">Pour publier sur MonStore, vérifie ton identité. L'inscription est <b>gratuite</b> 🎉</p>
     <input id="iNom" placeholder="Nom complet (comme sur la pièce)">
     <input id="iTel" type="tel" placeholder="Téléphone (ex : +221...)">
     <label>Pièce d'identité : recto</label><input id="iRecto" type="file" accept="image/*">
     <label>Pièce d'identité : verso</label><input id="iVerso" type="file" accept="image/*">
     <label>Selfie avec ta pièce dans la main</label><input id="iSelfie" type="file" accept="image/*">
-    <div class="paie">💰 <b>Frais d'inscription : 6 000 FCFA</b><br>Envoie-les par <b>Orange Money</b> au <b>+221 77 869 82 07</b>, puis écris ci-dessous l'<b>ID de la transaction</b> reçu par SMS.</div>
-    <input id="iTrans" placeholder="ID de la transaction Orange Money">
     <label class="case"><input type="checkbox" id="iOk"><span>Je m'engage à publier uniquement mes propres applis, sans virus, arnaque ni contenu interdit. MonStore peut retirer mes applis en cas de problème.</span></label>
     <button id="btnInsc">Envoyer ma demande</button>
     <p id="iMsg"></p>
@@ -51,7 +49,7 @@ button:disabled{opacity:.5}
 
   <div id="attente" class="box hide">
     <h2>Demande envoyée ⏳</h2>
-    <div class="etat">Ta demande est en cours de vérification (identité et paiement). Tu pourras publier dès qu'elle sera validée. Reviens sur cette page plus tard.</div>
+    <div class="etat">Ta demande est en cours de vérification (identité). Tu pourras publier dès qu'elle sera validée. Reviens sur cette page plus tard.</div>
   </div>
 
   <div id="publier" class="box hide">
@@ -148,9 +146,9 @@ $("btnInsc").onclick = async () => {
   const btn = $("btnInsc");
   if (btn.disabled) return;
   const user = auth.currentUser;
-  const nom = $("iNom").value.trim(), tel = $("iTel").value.trim(), trans = $("iTrans").value.trim();
+  const nom = $("iNom").value.trim(), tel = $("iTel").value.trim();
   const recto = $("iRecto").files[0], verso = $("iVerso").files[0], selfie = $("iSelfie").files[0];
-  if (!nom || !tel || !trans || !recto || !verso || !selfie) return alert("Remplis tous les champs et ajoute les 3 photos.");
+  if (!nom || !tel || !recto || !verso || !selfie) return alert("Remplis tous les champs et ajoute les 3 photos.");
   if (!$("iOk").checked) return alert("Accepte les conditions pour continuer.");
 
   btn.disabled = true;
@@ -165,7 +163,7 @@ $("btnInsc").onclick = async () => {
     ];
     await setDoc(doc(db, "developpeurs", user.uid), {
       nom, telephone: tel, email: user.email,
-      transaction: trans, montant: "6000 FCFA",
+      montant: "Gratuit",
       documents: docs, statut: "en_attente", date: serverTimestamp()
     });
     $("iMsg").textContent = "";
