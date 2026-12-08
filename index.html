@@ -199,10 +199,12 @@ $("btnPub").onclick = async () => {
     }
     $("msg").textContent = "Envoi de l'APK...";
     const urlApk = await envoyer(apk, `${user.uid}/${id}.apk`);
+    const empreinte = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await apk.arrayBuffer())))
+      .map(b => b.toString(16).padStart(2, "0")).join("");
     await addDoc(collection(db, "apps"), {
       nom: $("nom").value, package: pkg, description: $("desc").value,
       categorie: $("cat").value, version, icone: urlIcone, captures: urlsCaptures,
-      apk: urlApk, devId: user.uid, devEmail: user.email,
+      apk: urlApk, sha256: empreinte, devId: user.uid, devEmail: user.email,
       statut: "en_attente", telechargements: 0, date: serverTimestamp()
     });
     $("msg").textContent = "✅ Envoyée ! En attente de validation.";

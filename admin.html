@@ -157,7 +157,7 @@ function afficher() {
 
     const r = el("div", "row");
     const dl = el("a", "lien", "Télécharger l'APK"); dl.href = a.apk; dl.target = "_blank"; r.appendChild(dl);
-    const vt = el("a", "lien", "VirusTotal"); vt.href = "https://www.virustotal.com/gui/home/upload"; vt.target = "_blank"; r.appendChild(vt);
+    const vt = el("a", "lien", "VirusTotal"); vt.href = a.sha256 ? "https://www.virustotal.com/gui/file/" + a.sha256 : "https://www.virustotal.com/gui/home/upload"; vt.target = "_blank"; r.appendChild(vt);
     if (a.statut !== "publiee") { const b = el("button", "ok", "✅ Accepter"); b.onclick = () => changer(a.id, "publiee"); r.appendChild(b); }
     if (a.statut !== "refusee") { const b = el("button", "no", "❌ Refuser"); b.onclick = () => changer(a.id, "refusee"); r.appendChild(b); }
     const d = el("button", "del", "🗑 Supprimer");
