@@ -20,6 +20,7 @@ button:disabled{opacity:.5}
 .case input{width:auto;margin:3px 0 0}
 .hide{display:none}
 </style>
+<script src="i18n.js"></script>
 </head>
 <body>
 
@@ -36,13 +37,13 @@ button:disabled{opacity:.5}
   <div id="inscription" class="box hide">
     <h2>Devenir développeur</h2>
     <div id="refus" class="refus hide"></div>
-    <p class="aide">Pour publier sur MonStore, vérifie ton identité. L'inscription est <b>gratuite</b> 🎉</p>
+    <p class="aide" data-en="To publish on MonStore, verify your identity. Registration is &lt;b&gt;free&lt;/b&gt; 🎉">Pour publier sur MonStore, vérifie ton identité. L'inscription est <b>gratuite</b> 🎉</p>
     <input id="iNom" placeholder="Nom complet (comme sur la pièce)">
     <input id="iTel" type="tel" placeholder="Téléphone (ex : +221...)">
     <label>Pièce d'identité : recto</label><input id="iRecto" type="file" accept="image/*">
     <label>Pièce d'identité : verso</label><input id="iVerso" type="file" accept="image/*">
     <label>Selfie avec ta pièce dans la main</label><input id="iSelfie" type="file" accept="image/*">
-    <label class="case"><input type="checkbox" id="iOk"><span>Je m'engage à publier uniquement mes propres applis, sans virus, arnaque ni contenu interdit. MonStore peut retirer mes applis en cas de problème. J'accepte les <a href="conditions.html" target="_blank">conditions</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</span></label>
+    <label class="case"><input type="checkbox" id="iOk"><span data-en="I promise to publish only my own apps, with no virus, scam or forbidden content. MonStore may remove my apps if there is a problem. I accept the &lt;a href=&quot;conditions.html&quot; target=&quot;_blank&quot;&gt;terms&lt;/a&gt; and the &lt;a href=&quot;confidentialite.html&quot; target=&quot;_blank&quot;&gt;privacy policy&lt;/a&gt;.">Je m'engage à publier uniquement mes propres applis, sans virus, arnaque ni contenu interdit. MonStore peut retirer mes applis en cas de problème. J'accepte les <a href="conditions.html" target="_blank">conditions</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</span></label>
     <button id="btnInsc">Envoyer ma demande</button>
     <p id="iMsg"></p>
   </div>
@@ -54,7 +55,7 @@ button:disabled{opacity:.5}
 
   <div id="publier" class="box hide">
     <h2>Publier une appli</h2>
-    <p class="aide">Pour une <b>mise à jour</b> : publie de nouveau avec le <b>même package</b> et un <b>versionCode plus grand</b>.</p>
+    <p class="aide" data-en="For an &lt;b&gt;update&lt;/b&gt;: publish again with the &lt;b&gt;same package&lt;/b&gt; and a &lt;b&gt;higher versionCode&lt;/b&gt;.">Pour une <b>mise à jour</b> : publie de nouveau avec le <b>même package</b> et un <b>versionCode plus grand</b>.</p>
     <input id="nom" placeholder="Nom de l'appli">
     <input id="pkg" placeholder="Package (ex : com.kisankisan.app)" autocapitalize="off">
     <textarea id="desc" placeholder="Description"></textarea>

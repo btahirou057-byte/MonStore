@@ -19,16 +19,18 @@ a.lien{color:#01875f;font-weight:bold}
 h2{color:#01875f;font-size:18px;margin:18px 0 6px}
 .box p,.box li{line-height:1.5}
 </style>
+<script src="i18n.js"></script>
 </head>
 <body>
 
 <div class="haut">
   <div class="logo">🛍️</div>
   <h1>Confidentialité</h1>
-  <p>MonStore · mise à jour le 8 décembre 2026</p>
+  <p data-en="MonStore · updated December 8, 2026">MonStore · mise à jour le 8 décembre 2026</p>
 </div>
 
 <div class="box">
+<div data-lang="fr">
 <p>MonStore est un magasin d'applications Android créé par Tahirou Barry. Cette page explique quelles données nous collectons et pourquoi.</p>
 
 <h2>1. Utilisateurs de l'appli MonStore</h2>
@@ -62,6 +64,41 @@ h2{color:#01875f;font-size:18px;margin:18px 0 6px}
 <h2>6. Applis des développeurs</h2>
 <p>Chaque appli publiée sur MonStore a ses propres règles de confidentialité. MonStore n'est pas responsable des données collectées par ces applis.</p>
 
+</div>
+<div data-lang="en">
+<p>MonStore is an Android app store created by Tahirou Barry. This page explains what data we collect and why.</p>
+
+<h2>1. Users of the MonStore app</h2>
+<ul>
+<li><b>Anonymous account:</b> the app creates an anonymous ID. We never ask for your name or phone number.</li>
+<li><b>Installed apps:</b> MonStore checks, on your phone only, whether an app from the store is already installed and its version, to show “Open” or “Update”. This list is never sent to our servers.</li>
+<li><b>Reviews and reports:</b> what you write (display name, rating, comment, report) is stored, and reviews are visible to everyone.</li>
+<li><b>Downloads:</b> we count how many times each app is downloaded, without knowing who downloaded it.</li>
+</ul>
+
+<h2>2. Developers</h2>
+<ul>
+<li><b>Account:</b> email address and password (handled by Firebase; we never see the password).</li>
+<li><b>Identity check:</b> full name, phone, photos of the ID document (front, back) and a selfie. These photos are kept in a private space, seen only by the MonStore administrator, and used only to check that the developer is a real person.</li>
+<li><b>Published apps:</b> name, description, icon, screenshots, APK file and its fingerprint (for the antivirus scan). This information is public once the app is approved.</li>
+</ul>
+
+<h2>3. Where data is stored</h2>
+<p>With our providers: <b>Google Firebase</b> (accounts, app listings, reviews), <b>Supabase</b> (APK files, images, ID documents) and <b>GitHub</b> (MonStore website and app). APK files may be sent to <b>VirusTotal</b> to check that they contain no virus.</p>
+
+<h2>4. What we don't do</h2>
+<ul>
+<li>We never sell any data.</li>
+<li>We don't show targeted ads.</li>
+<li>We don't share ID documents with anyone, unless the law requires it.</li>
+</ul>
+
+<h2>5. Your rights</h2>
+<p>You can ask to see, correct or delete your data (developer account, ID documents, reviews) by writing to <a class="lien" href="mailto:btahirou057@gmail.com">btahirou057@gmail.com</a>. We answer within 30 days.</p>
+
+<h2>6. Developers' apps</h2>
+<p>Each app published on MonStore has its own privacy rules. MonStore is not responsible for the data collected by these apps.</p>
+</div>
 <p class="small"><a class="lien" href="telecharger.html">Télécharger MonStore</a> · <a class="lien" href="confidentialite.html">Confidentialité</a> · <a class="lien" href="conditions.html">Conditions</a></p>
 </div>
 

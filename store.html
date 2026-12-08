@@ -24,6 +24,7 @@ header{background:#01875f;color:#fff;padding:16px;font-size:22px;font-weight:bol
 .hide{display:none}
 .vide{text-align:center;color:#999;padding:40px}
 </style>
+<script src="i18n.js"></script>
 </head>
 <body>
 
@@ -63,10 +64,10 @@ function el(tag, cls, txt) {
 }
 
 CATS.forEach(c => {
-  const b = el("button", c === cat ? "on" : "", c);
+  const b = el("button", c === cat ? "on" : "", c); b.dataset.c = c;
   b.onclick = () => {
     cat = c;
-    document.querySelectorAll(".cats button").forEach(x => x.classList.toggle("on", x.textContent === c));
+    document.querySelectorAll(".cats button").forEach(x => x.classList.toggle("on", x.dataset.c === c));
     afficher();
   };
   $("cats").appendChild(b);
