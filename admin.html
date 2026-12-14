@@ -28,6 +28,7 @@ button{background:#01875f;color:#fff;border:none;font-weight:bold}
 .del{background:#c00;color:#fff}
 .lien{background:#1565c0;color:#fff}
 .gris{background:#888;color:#fff}
+.maj{color:#1565c0;font-weight:bold;font-size:13px;margin:4px 0}
 </style>
 </head>
 <body>
@@ -47,6 +48,7 @@ button{background:#01875f;color:#fff;border:none;font-weight:bold}
       <button data-f="en_attente" class="on">En attente</button>
       <button data-f="publiee">Publiées</button>
       <button data-f="refusee">Refusées</button>
+      <button data-f="remplacee">Remplacées</button>
       <button data-f="signalements" id="tabSig">🚩 Signalements</button>
       <button data-f="devs" id="tabDev">👤 Développeurs</button>
     </div>
@@ -58,7 +60,7 @@ button{background:#01875f;color:#fff;border:none;font-weight:bold}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const ADMIN = "btahirou057@gmail.com";
 const SUPABASE_IDENTITES = "https://supabase.com/dashboard/project/azuedpblcyoyyfxkgxuz/storage/buckets/identites";
@@ -130,6 +132,31 @@ function changer(id, statut) {
   updateDoc(doc(db, "apps", id), { statut }).catch(e => alert(e.message));
 }
 
+function anciennesDe(a) {
+  if (!a.package) return [];
+  return toutes.filter(x => x.id !== a.id && x.package === a.package && x.statut === "publiee");
+}
+
+async function accepter(a) {
+  const anciennes = anciennesDe(a);
+  if (!anciennes.length) { changer(a.id, "publiee"); return; }
+  if (anciennes.some(x => x.devEmail !== a.devEmail)) {
+    alert("⛔ Ce paquet appartient à un autre développeur. Refuse cette appli.");
+    return;
+  }
+  if (anciennes.some(x => (x.version || 0) >= (a.version || 0))) {
+    if (!confirm("La version n'est pas plus grande que celle publiée. Publier quand même ?")) return;
+  }
+  const batch = writeBatch(db);
+  let total = 0;
+  anciennes.forEach(x => {
+    total += x.telechargements || 0;
+    batch.update(doc(db, "apps", x.id), { statut: "remplacee" });
+  });
+  batch.update(doc(db, "apps", a.id), { statut: "publiee", telechargements: increment(total) });
+  batch.commit().catch(e => alert(e.message));
+}
+
 function afficher() {
   const l = $("liste");
   l.innerHTML = "";
@@ -146,6 +173,10 @@ function afficher() {
     t.appendChild(el("b", null, a.nom));
     t.appendChild(el("div", "small", (a.categorie || "") + " · version " + a.version + " · " + (a.package || "sans package")));
     t.appendChild(el("div", "small", "Par : " + a.devEmail));
+    if (a.statut === "en_attente") {
+      const anc = anciennesDe(a);
+      if (anc.length) t.appendChild(el("div", "maj", "🔄 Mise à jour de la version " + Math.max(...anc.map(x => x.version || 0))));
+    }
     top.appendChild(t);
     c.appendChild(top);
     if (a.captures && a.captures.length) {
@@ -158,7 +189,7 @@ function afficher() {
     const r = el("div", "row");
     const dl = el("a", "lien", "Télécharger l'APK"); dl.href = a.apk; dl.target = "_blank"; r.appendChild(dl);
     const vt = el("a", "lien", "VirusTotal"); vt.href = a.sha256 ? "https://www.virustotal.com/gui/file/" + a.sha256 : "https://www.virustotal.com/gui/home/upload"; vt.target = "_blank"; r.appendChild(vt);
-    if (a.statut !== "publiee") { const b = el("button", "ok", "✅ Accepter"); b.onclick = () => changer(a.id, "publiee"); r.appendChild(b); }
+    if (a.statut !== "publiee" && a.statut !== "remplacee") { const b = el("button", "ok", "✅ Accepter"); b.onclick = () => accepter(a); r.appendChild(b); }
     if (a.statut !== "refusee") { const b = el("button", "no", "❌ Refuser"); b.onclick = () => changer(a.id, "refusee"); r.appendChild(b); }
     const d = el("button", "del", "🗑 Supprimer");
     d.onclick = () => { if (confirm("Supprimer " + a.nom + " ?")) deleteDoc(doc(db, "apps", a.id)).catch(e => alert(e.message)); };
