@@ -132,6 +132,12 @@ function changer(id, statut) {
   updateDoc(doc(db, "apps", id), { statut }).catch(e => alert(e.message));
 }
 
+function refuser(a, texte) {
+  const motif = prompt(texte || "Motif du refus (le développeur le verra) :", "L'appli plante au démarrage.");
+  if (!motif) return;
+  updateDoc(doc(db, "apps", a.id), { statut: "refusee", motifRefus: motif }).catch(e => alert(e.message));
+}
+
 function anciennesDe(a) {
   if (!a.package) return [];
   return toutes.filter(x => x.id !== a.id && x.package === a.package && x.statut === "publiee");
@@ -139,7 +145,7 @@ function anciennesDe(a) {
 
 async function accepter(a) {
   const anciennes = anciennesDe(a);
-  if (!anciennes.length) { changer(a.id, "publiee"); return; }
+  if (!anciennes.length) { updateDoc(doc(db, "apps", a.id), { statut: "publiee", motifRefus: "" }).catch(e => alert(e.message)); return; }
   if (anciennes.some(x => x.devEmail !== a.devEmail)) {
     alert("⛔ Ce paquet appartient à un autre développeur. Refuse cette appli.");
     return;
@@ -153,7 +159,7 @@ async function accepter(a) {
     total += x.telechargements || 0;
     batch.update(doc(db, "apps", x.id), { statut: "remplacee" });
   });
-  batch.update(doc(db, "apps", a.id), { statut: "publiee", telechargements: increment(total) });
+  batch.update(doc(db, "apps", a.id), { statut: "publiee", motifRefus: "", telechargements: increment(total) });
   batch.commit().catch(e => alert(e.message));
 }
 
@@ -173,6 +179,7 @@ function afficher() {
     t.appendChild(el("b", null, a.nom));
     t.appendChild(el("div", "small", (a.categorie || "") + " · version " + a.version + " · " + (a.package || "sans package")));
     t.appendChild(el("div", "small", "Par : " + a.devEmail));
+    if (a.statut === "refusee" && a.motifRefus) t.appendChild(el("div", "small", "Motif : " + a.motifRefus));
     if (a.statut === "en_attente") {
       const anc = anciennesDe(a);
       if (anc.length) t.appendChild(el("div", "maj", "🔄 Mise à jour de la version " + Math.max(...anc.map(x => x.version || 0))));
@@ -190,7 +197,7 @@ function afficher() {
     const dl = el("a", "lien", "Télécharger l'APK"); dl.href = a.apk; dl.target = "_blank"; r.appendChild(dl);
     const vt = el("a", "lien", "VirusTotal"); vt.href = a.sha256 ? "https://www.virustotal.com/gui/file/" + a.sha256 : "https://www.virustotal.com/gui/home/upload"; vt.target = "_blank"; r.appendChild(vt);
     if (a.statut !== "publiee" && a.statut !== "remplacee") { const b = el("button", "ok", "✅ Accepter"); b.onclick = () => accepter(a); r.appendChild(b); }
-    if (a.statut !== "refusee") { const b = el("button", "no", "❌ Refuser"); b.onclick = () => changer(a.id, "refusee"); r.appendChild(b); }
+    if (a.statut !== "refusee") { const b = el("button", "no", "❌ Refuser"); b.onclick = () => refuser(a); r.appendChild(b); }
     const d = el("button", "del", "🗑 Supprimer");
     d.onclick = () => { if (confirm("Supprimer " + a.nom + " ?")) deleteDoc(doc(db, "apps", a.id)).catch(e => alert(e.message)); };
     r.appendChild(d);
@@ -218,7 +225,7 @@ function afficherSig(l) {
       const dl = el("a", "lien", "Télécharger l'APK"); dl.href = a.apk; dl.target = "_blank"; r.appendChild(dl);
       if (a.statut === "publiee") {
         const b = el("button", "no", "⛔ Retirer l'appli");
-        b.onclick = () => { if (confirm("Retirer " + a.nom + " du magasin ?")) changer(a.id, "refusee"); };
+        b.onclick = () => refuser(a, "Pourquoi retirer " + a.nom + " ? (le développeur le verra)");
         r.appendChild(b);
       }
     }
