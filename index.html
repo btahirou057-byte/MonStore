@@ -19,6 +19,20 @@ button:disabled{opacity:.5}
 .case{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:10px 0}
 .case input{width:auto;margin:3px 0 0}
 .hide{display:none}
+.carte{border:1px solid #eee;border-radius:12px;padding:12px;margin:10px 0}
+.carte .haut{display:flex;gap:10px;align-items:center}
+.carte img{width:52px;height:52px;border-radius:12px}
+.badge{display:inline-block;border-radius:10px;padding:3px 10px;font-size:13px;font-weight:bold;margin-top:4px}
+.b-en_attente{background:#fff4e5;color:#b25e00}
+.b-publiee{background:#e6f4ea;color:#01875f}
+.b-refusee{background:#fdecea;color:#a00}
+.motif{background:#fdecea;color:#a00;border-radius:8px;padding:8px;font-size:13px;margin-top:8px}
+.stats,.resume{display:flex;gap:8px;margin-top:8px}
+.stats div,.resume div{flex:1;background:#f6f8f9;border-radius:8px;padding:8px;text-align:center;font-size:12px;color:#666}
+.stats b,.resume b{display:block;font-size:18px;color:#222}
+.resume div{background:#e6f4ea}
+.resume b{color:#01875f}
+.carte button{background:#1565c0;margin-top:8px}
 </style>
 <script src="i18n.js"></script>
 </head>
@@ -73,6 +87,7 @@ button:disabled{opacity:.5}
 
   <div class="box">
     <h2>Mes applis</h2>
+    <div id="resume" class="resume"></div>
     <div id="liste"></div>
     <button id="btnOut" style="background:#c00">Déconnexion</button>
   </div>
@@ -217,18 +232,106 @@ $("btnPub").onclick = async () => {
   btn.textContent = "Publier";
 };
 
+const STATUTS = {
+  en_attente: "⏳ En vérification",
+  publiee: "✅ Publiée",
+  refusee: "❌ Refusée",
+  remplacee: "🔁 Ancienne version"
+};
+
+function nouvelleVersion(a) {
+  $("nom").value = a.nom || "";
+  $("pkg").value = a.package || "";
+  $("desc").value = a.description || "";
+  $("cat").value = a.categorie || "Autre";
+  $("version").value = (a.version || 0) + 1;
+  $("msg").textContent = "🔄 Nouvelle version de " + a.nom + " : ajoute l'icône, les captures et le nouvel APK, puis touche Publier.";
+  $("publier").scrollIntoView({ behavior: "smooth" });
+}
+
+function bloc(classe, items) {
+  const box = document.createElement("div");
+  box.className = classe;
+  items.forEach(([texte, nombre]) => {
+    const d = document.createElement("div");
+    const b = document.createElement("b");
+    b.textContent = nombre;
+    d.appendChild(b);
+    d.appendChild(document.createTextNode(texte));
+    box.appendChild(d);
+  });
+  return box;
+}
+
 function chargerApps(uid) {
   stopApps = onSnapshot(query(collection(db, "apps"), where("devId", "==", uid)), snap => {
-    $("liste").innerHTML = "";
-    if (snap.empty) { $("liste").textContent = "Aucune appli pour l'instant."; return; }
-    snap.forEach(d => {
-      const a = d.data();
+    const l = $("liste");
+    l.innerHTML = "";
+    $("resume").innerHTML = "";
+    if (snap.empty) { l.textContent = "Aucune appli pour l'instant."; return; }
+    const toutes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    // Une seule carte par appli (même package) : la version la plus récente en haut
+    const groupes = {};
+    toutes.forEach(a => {
+      const cle = a.package || a.id;
+      (groupes[cle] = groupes[cle] || []).push(a);
+    });
+    const cartes = Object.values(groupes).map(liste => {
+      liste.sort((x, y) => (y.version || 0) - (x.version || 0) || (y.date?.seconds || 0) - (x.date?.seconds || 0));
+      return { derniere: liste[0], enLigne: liste.find(x => x.statut === "publiee"), nb: liste.length };
+    });
+    cartes.sort((x, y) => (y.derniere.date?.seconds || 0) - (x.derniere.date?.seconds || 0));
+
+    let totalDl = 0, nbPub = 0, nbAttente = 0;
+    cartes.forEach(c => {
+      if (c.enLigne) { nbPub++; totalDl += c.enLigne.telechargements || 0; }
+      if (c.derniere.statut === "en_attente") nbAttente++;
+    });
+    $("resume").replaceWith(Object.assign(
+      bloc("resume", [["Applis", cartes.length], ["Publiées", nbPub], ["En vérification", nbAttente], ["Téléchargements", totalDl]]),
+      { id: "resume" }
+    ));
+
+    cartes.forEach(c => {
+      const a = c.derniere;
       const div = document.createElement("div");
-      div.className = "app";
-      div.innerHTML = `<img src="${a.icone}"><div><b></b><br><span></span></div>`;
+      div.className = "carte";
+      div.innerHTML = `<div class="haut"><img><div><b></b><div class="aide"></div><span class="badge"></span></div></div>`;
+      div.querySelector("img").src = a.icone;
       div.querySelector("b").textContent = a.nom;
-      div.querySelector("span").textContent = `v${a.version} · ${a.statut} · ${a.telechargements} téléchargements`;
-      $("liste").appendChild(div);
+      div.querySelector(".aide").textContent = (a.package || "") + " · v" + a.version;
+      const badge = div.querySelector(".badge");
+      badge.textContent = STATUTS[a.statut] || a.statut;
+      badge.classList.add("b-" + a.statut);
+
+      if (a.statut === "refusee") {
+        const m = document.createElement("div");
+        m.className = "motif";
+        m.textContent = "Motif : " + (a.motifRefus || "non précisé") + " — Corrige puis envoie une nouvelle version.";
+        div.appendChild(m);
+      }
+      if (a.statut === "en_attente" && c.enLigne) {
+        const m = document.createElement("div");
+        m.className = "aide";
+        m.style.marginTop = "8px";
+        m.textContent = "La version " + c.enLigne.version + " reste en ligne pendant la vérification.";
+        div.appendChild(m);
+      }
+
+      div.appendChild(bloc("stats", [
+        ["Téléchargements", c.enLigne ? (c.enLigne.telechargements || 0) : 0],
+        ["En ligne", c.enLigne ? "v" + c.enLigne.version : "—"],
+        ["Versions", c.nb]
+      ]));
+
+      if (a.statut !== "en_attente") {
+        const b = document.createElement("button");
+        b.textContent = "🔄 Envoyer une nouvelle version";
+        b.onclick = () => nouvelleVersion(a);
+        div.appendChild(b);
+      }
+      l.appendChild(div);
     });
   });
 }
